@@ -8,8 +8,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -18,19 +18,19 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screens
           path: test-results/screens/
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+          cache: gradle   # caches ~/.gradle (dependencies + wrapper), so Maven Central is rarely hit
+      - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-37.0 build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
       - name: Stable signing key from repo secrets (if set)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -42,11 +42,10 @@ jobs:
             echo "::warning::No KEYSTORE_BASE64 secret: the APK is signed with a throwaway debug key"
           fi
       # Maven Central sometimes answers 429 (rate limit) on shared runners: retry once after a pause.
-      # Once a build has succeeded, setup-gradle caches the dependencies and later runs rarely hit Maven.
       - run: npm run android || { echo "::warning::Android build failed, retrying in 90s"; sleep 90; npm run android; }
         env:
           GYM_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
