@@ -41,7 +41,9 @@ jobs:
           else
             echo "::warning::No KEYSTORE_BASE64 secret: the APK is signed with a throwaway debug key"
           fi
-      - run: npm run android
+      # Maven Central sometimes answers 429 (rate limit) on shared runners: retry once after a pause.
+      # Once a build has succeeded, setup-gradle caches the dependencies and later runs rarely hit Maven.
+      - run: npm run android || { echo "::warning::Android build failed, retrying in 90s"; sleep 90; npm run android; }
         env:
           GYM_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v4
