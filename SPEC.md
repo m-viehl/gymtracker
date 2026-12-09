@@ -54,6 +54,8 @@ Stored entries are never changed when the metric configuration changes. **What i
   - A **"Done"** button saves the entry, marks the exercise done and goes back to the session. Only "Done" marks an exercise done.
   - Opening the screen and leaving without changing anything does not log the exercise. Any change (or tapping a grey value) saves the entry
     as **in progress**; the session list shows it as in progress (✏️) until "Done" is tapped.
+- **Deleting**: aborting the open session (Home) and deleting a finished one (Recent sessions / calendar day) both ask for confirmation,
+  take a snapshot first and then remove the session from its month file. If the snapshot fails, nothing is deleted.
 - **Session timing**
   - Start = when the session is created.
   - The session can be ended manually.
@@ -107,7 +109,7 @@ Tell the user whenever a fallback was used. If **any** file has a `version` newe
 
 ### Backups (snapshots)
 - A snapshot is one **bundle** file with the contents of all data files (format below). It is also the export and import format.
-- Snapshots are written when a session ends (manually or by auto-end), before an import, restore, delete or a "replace" when changing folders,
+- Snapshots are written when a session ends (manually or by auto-end), before an import, restore, delete (all data or one session) or a "replace" when changing folders,
   and by "Back up now" in Settings.
 - Keep the newest `backupsToKeep` (setting, default 30); delete older ones.
 
@@ -185,14 +187,15 @@ If a format changes, bump its `version` and migrate on load. Ask the user before
 A single-page app; each screen has its own URL hash, so the browser history (and Android's back button) moves between screens.
 
 1. **Choose folder**: shown when no folder is set. Explains where the data goes; "Choose folder" button.
-2. **Home**: start a session (pick a type), resume the open session. Links to Exercises, Session types and Settings.
+2. **Home**: start a session (pick a type), resume or **abort** the open session (asks first; aborting deletes the session). Links to Exercises, Session types and Settings.
    Below: a **calendar** of the last 4 months (small month grids, Monday first, newest first). Days with a session are filled with the
    session type's color (two sessions on one day: split diagonally); tapping such a day shows its sessions. A legend names the colors.
-   Under that, "Recent sessions" (last 20, expandable to their sets), collapsed by default.
+   Under that, "Recent sessions" (last 20, expandable to their sets), collapsed by default. An expanded finished session has a
+   **Delete** button (asks first).
 3. **Session**: the current session. Lists the selected exercises with their state (not started, in progress, done), a short summary of what's logged and a **Skip** button each. Tapping an exercise
    opens Log. Below that: the collapsed "Skipped" section, an "Add exercise" button and "End session".
 4. **Log**: logging one exercise in the current session: previous run, sets with −/+ buttons, add/remove set, verdict, session note, "Done".
-   Also shows the global notes (collapsible, editable) and a **Progress** button.
+   Also shows the global notes (always shown, editable) and a **Progress** button.
 5. **Exercises**: the global exercise list, with "Add" and a toggle to show archived exercises.
 6. **Exercise**: the abstract exercise: name, metric toggles, default sets, archive. Also shows the global notes (editable) and a **Progress** button.
 7. **Progress**: the plot for one exercise, with a list of past entries underneath. Two stacked charts (average weight, average reps),

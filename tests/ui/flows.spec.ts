@@ -113,7 +113,7 @@ test('first launch: choose a folder, set up, log a session, skip, end', async ({
   await page.locator('.set .value').first().click() // tapping confirms the value without changing it
   await expect(page.locator('.set .stepper').first()).not.toHaveClass(/suggested/)
   await expect(page.locator('.set .value').first()).toHaveText('15')
-  await expect(page.locator('input, textarea').filter({ visible: true })).toHaveCount(1) // only the note: no keyboard for values
+  await expect(page.locator('input, textarea').filter({ visible: true })).toHaveCount(2) // only the two notes: no keyboard for values
 })
 
 test('session types: reorder exercises; sessions start in that order', async ({ page }) => {
@@ -196,4 +196,34 @@ test('a failing folder shows an error, keeps the change and saves it on retry', 
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect((await files(page, 'Demo'))['exercises.json'].exercises.map((e: any) => e.name)).toContain('Lunges')
+})
+
+test('abort the open session and delete a finished one, both after confirming', async ({ page }) => {
+  await page.goto('/?demo')
+  const count = async () => Object.entries(await files(page, 'Demo')).filter(([p]) => p.startsWith('sessions/')).reduce((n, [, f]) => n + f.sessions.length, 0)
+  await settle(page)
+  const before = await count()
+
+  await page.getByRole('button', { name: 'Legs', exact: true }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.screenshot({ path: 'test-results/screens/light-1d-home-open-session.png' })
+  await page.getByRole('button', { name: '🗑️ Abort' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Abort session?')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('heading', { name: 'Session in progress' })).toBeVisible()
+  await page.getByRole('button', { name: '🗑️ Abort' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Abort session' }).click()
+  await expect(page.getByRole('heading', { name: 'Start a session' })).toBeVisible()
+  await settle(page)
+  expect(await count()).toBe(before)
+
+  await page.getByText(/Recent sessions/).click()
+  const first = page.locator('.recent .list > li').first()
+  await first.locator('summary').click()
+  await page.screenshot({ path: 'test-results/screens/light-1c-recent-delete.png', fullPage: true })
+  await first.getByRole('button', { name: '🗑️ Delete session' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Delete session?')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await settle(page)
+  expect(await count()).toBe(before - 1)
 })

@@ -108,7 +108,7 @@ export function logScreen(exerciseId: string): HTMLElement {
       entry.note = (e.target as HTMLTextAreaElement).value
       saveSoon()
     } }),
-    notesBlock(ex, false),
+    notesBlock(ex),
     h('div', { class: 'row' },
       h('button', { onclick: () => go(`#/progress/${ex.id}`) }, '📈 Progress'),
       h('button', { class: 'primary big', onclick: () => {

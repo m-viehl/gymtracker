@@ -204,6 +204,33 @@ describe('import, restore, delete', () => {
     expect((await Store.load(folder, now)).data.sessions).toEqual([])
   })
 
+  it('deletes one session after a snapshot', async () => {
+    const s = await filled()
+    await s.deleteSession('s1', now)
+    expect(s.data.sessions.map((x) => x.id)).toEqual(['s2'])
+    expect(json(folder, 'sessions/2026-10.json').sessions).toEqual([])
+    expect(json(folder, 'sessions/2026-11.json').sessions).toHaveLength(1)
+    expect((await Store.load(folder, now)).data.sessions.map((x) => x.id)).toEqual(['s2'])
+    const [backup] = await listBackups(folder)
+    expect(parseIncoming(folder.files.get(`backups/${backup}`)!).data.sessions).toHaveLength(2)
+  })
+
+  it('aborts the open session', async () => {
+    const s = await filled()
+    const open = startSession(s.data.sessionTypes[0], s.data, now)
+    s.putSession(open)
+    await s.deleteSession(open.id, now)
+    expect((await Store.load(folder, now)).data.sessions.map((x) => x.id)).toEqual(['s1', 's2'])
+  })
+
+  it('deletes nothing if the snapshot fails', async () => {
+    const s = await filled()
+    folder.faults.failWrite = /backups/
+    await expect(s.deleteSession('s1', now)).rejects.toThrow()
+    expect(s.data.sessions).toHaveLength(2)
+    expect(json(folder, 'sessions/2026-10.json').sessions).toHaveLength(1)
+  })
+
   it('deletes backups too when asked', async () => {
     const s = await filled()
     await s.snapshot(now)

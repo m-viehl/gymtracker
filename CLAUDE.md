@@ -122,3 +122,6 @@ Or on GitHub: Actions → build → Run workflow → branch `main`, enter the ve
 - Make small commits with clear messages. Run `npm run check && npm test` (and the UI tests after UI changes) before committing.
 - When behaviour differs from SPEC.md, update SPEC.md in the same commit.
 - Ask the user before changing a file format in a way that isn't backwards compatible.
+- **Usual workflow for a change** (unless the user says otherwise): work on a feature branch; once done and all checks pass
+  (`npm run check && npm test && npm run test:ui`), squash it into `main` as one commit, push `main`, and make a release
+  (bump the version: tag `vX.Y.Z` and push the tag, see "Releases"). Then check that the release run on GitHub succeeded.
