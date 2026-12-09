@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "dev.gymtracker"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Releases set these from the git tag via scripts/version.sh (see .github/workflows/build.yml).
+        versionCode = Integer.parseInt(System.getenv("GYM_VERSION_CODE") ?: "1")
+        versionName = System.getenv("GYM_VERSION_NAME") ?: "0.0.0-dev"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,7 +24,7 @@ android {
         }
     }
     // CI signs with a stable key from repo secrets (see .github/workflows/build.yml), so updates install over the previous build.
-    // Without GYM_KEYSTORE (local builds) the usual per-machine debug key is used.
+    // Without GYM_KEYSTORE (local builds) debug uses the usual per-machine debug key and release stays unsigned.
     def keystore = System.getenv("GYM_KEYSTORE")
     signingConfigs {
         if (keystore) {
@@ -40,7 +41,11 @@ android {
             if (keystore) signingConfig = signingConfigs.stable
         }
         release {
-            minifyEnabled true
+            if (keystore) signingConfig = signingConfigs.stable
+            // R8 drops unused library code (AndroidX, Kotlin): about 8 MB -> 2-3 MB. Capacitor's own ProGuard rules keep
+            // every Plugin subclass and its @PluginMethod methods, which covers SafFolderPlugin.
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

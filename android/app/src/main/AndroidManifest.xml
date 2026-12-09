@@ -35,7 +35,6 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- No permissions: the app is served from the APK by Capacitor's local server (no network), and files go through SAF.
+         The INTERNET permission from Capacitor's template was removed on purpose, so the app cannot send data anywhere. -->
 </manifest>

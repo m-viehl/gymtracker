@@ -64,7 +64,8 @@ Stored entries are never changed when the metric configuration changes. **What i
 ## Storage
 
 All data lives in **one folder the user picks** with the Storage Access Framework (SAF). There is no internal-storage mode. The app never asks for
-"All files access" and never uses `Android/data`. The files are ordinary files in shared storage, so external tools (Syncthing etc.) can sync them.
+"All files access" and never uses `Android/data`. It requests no Android permissions at all, not even network access: nothing leaves the
+device except through the folder. The files are ordinary files in shared storage, so external tools (Syncthing etc.) can sync them.
 
 ### The folder
 - First launch shows a "Choose folder" screen. The button opens the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`). The app keeps the permission across
