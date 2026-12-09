@@ -42,8 +42,11 @@ android {
         }
         release {
             if (keystore) signingConfig = signingConfigs.stable
-            // No shrinking: the app's code is JavaScript, so R8 saves little and could strip the native plugin.
-            minifyEnabled false
+            // R8 drops unused library code (AndroidX, Kotlin): about 8 MB -> 2-3 MB. Capacitor's own ProGuard rules keep
+            // every Plugin subclass and its @PluginMethod methods, which covers SafFolderPlugin.
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
