@@ -80,7 +80,8 @@ scripts/setup-android-sdk.sh       # once per fresh environment (needs network)
 npm run android                    # vite build + cap sync + gradle -> android/app/build/outputs/apk/{debug,release}/
 ```
 Gradle names the APKs `<module>-<buildType>.apk`: `app-debug.apk`, and `app-release.apk` (`app-release-unsigned.apk` without a key).
-Without `GYM_VERSION_NAME`/`GYM_VERSION_CODE` the version is `0.0.0-dev` / 1. The release build is not shrunk (no R8): the code is JS.
+Without `GYM_VERSION_NAME`/`GYM_VERSION_CODE` the version is `0.0.0-dev` / 1. The release build is shrunk with R8 (drops unused AndroidX/Kotlin code).
+The app has no permissions at all (no INTERNET: Capacitor serves the web app from the APK without network; files go through SAF).
 Versions: Capacitor 9.1, AGP 9.4.1, Gradle 9.8.2 (wrapper in android/), compileSdk/targetSdk 37, JDK 21, Node 24.
 Verified working 2026-12-06. Don't edit generated files under android/ by hand unless needed; `npx cap sync` rewrites some of them.
 
@@ -93,13 +94,14 @@ This repo is edited in a cloud session, so there is no `adb` to a device. Two wa
 - **Releases (normal way):** a GitHub Release with `gymtracker-<version>.apk` attached, installed and updated with Obtainium
   (add `https://github.com/m-viehl/gymtracker`; enable "Include prereleases" to also get `-beta.N` versions).
 
-CI signs the APKs with a stable key from the repo secrets `KEYSTORE_BASE64` (base64 of a PKCS12 keystore, alias `gymtracker`) and
-`KEYSTORE_PASSWORD` (store and key password), so updates install over the previous build. Without the secrets CI warns and uses a
-throwaway debug key ("signature conflict" on update; uninstalling is harmless for the data, pick the same folder again afterwards).
+Release runs sign with a stable key from the secrets `KEYSTORE_BASE64` (base64 of a PKCS12 keystore, alias `gymtracker`) and
+`KEYSTORE_PASSWORD` (store and key password), so updates install over the previous release. The secrets live in the GitHub environment
+`release` (Settings → Environments), whose deployment rule allows only `main` and `v*` tags: a run from any other branch gets no key.
+Test builds (every push) always use a throwaway debug key, so they can't be installed over a release (uninstall first; the data stays in the folder).
 Local builds use the normal debug key unless `GYM_KEYSTORE`/`GYM_KEYSTORE_PASSWORD` are set. Never commit the keystore (`*.keystore` is ignored).
 Making the key (once; keep a backup — a lost key means uninstall/reinstall for every update after):
 `keytool -genkeypair -keystore gym.keystore -storetype PKCS12 -alias gymtracker -keyalg RSA -keysize 4096 -validity 36500`,
-then put `base64 -w0 gym.keystore` into `KEYSTORE_BASE64` and the password into `KEYSTORE_PASSWORD` (repo Settings → Secrets → Actions).
+then put `base64 -w0 gym.keystore` into `KEYSTORE_BASE64` and the password into `KEYSTORE_PASSWORD` as secrets of the `release` environment.
 
 ## Releases
 
@@ -108,7 +110,7 @@ signed with the stable key, and publish it as a GitHub Release with generated no
 ```sh
 git tag v0.2.0 && git push origin v0.2.0
 ```
-Or on GitHub: Actions → build → Run workflow → pick the branch, enter the version (CI creates the tag; the workflow must be on `main` to show up).
+Or on GitHub: Actions → build → Run workflow → branch `main`, enter the version (CI creates the tag). From other branches the run gets no key and fails.
 - `scripts/version.sh` checks the version and derives versionName (= version without `v`, which Obtainium compares with the tag) and
   versionCode (must grow with every update; a pre-release sorts below its final version). MINOR, PATCH and N are limited to 0..99/1..98.
 - Without the signing secrets a release run fails on purpose: a release signed with another key could not update the installed app.

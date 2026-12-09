@@ -1,6 +1,6 @@
 name: build
 
-# Every push to a branch: tests + test APK (artifact "app-debug").
+# Every push to a branch: tests + test APK (artifact "app-debug", throwaway debug key).
 # A version tag (v0.2.0, v0.2.0-beta.1) or a manual run with a version: also a signed release APK, published
 # as a GitHub Release (a pre-release if the version has "-"). See "Releases" in CLAUDE.md.
 on:
@@ -19,6 +19,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Only release runs use the "release" environment. Its secrets (the signing key) are given only to runs on main or a v* tag
+    # (repo Settings -> Environments -> release -> deployment branches and tags), so test builds never see the key.
+    environment: ${{ (github.ref_type == 'tag' || inputs.version != '') && 'release' || '' }}
     steps:
       - uses: actions/checkout@v7
       - name: Release version (from the tag or the manual input)
@@ -56,9 +59,9 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-37.0 build-tools;37.0.0"
-      - name: Stable signing key from repo secrets (if set)
+      - name: Stable signing key (release runs only)
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ env.GYM_VERSION_NAME != '' && secrets.KEYSTORE_BASE64 || '' }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gym.keystore"
@@ -67,12 +70,12 @@ jobs:
             echo "::error::A release needs the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets: every release must be signed with the same key"
             exit 1
           else
-            echo "::warning::No KEYSTORE_BASE64 secret: the APK is signed with a throwaway debug key"
+            echo "Test build: signed with a throwaway debug key"
           fi
       # Maven Central sometimes answers 429 (rate limit) on shared runners: retry once after a pause.
       - run: npm run android || { echo "::warning::Android build failed, retrying in 90s"; sleep 90; npm run android; }
         env:
-          GYM_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          GYM_KEYSTORE_PASSWORD: ${{ env.GYM_VERSION_NAME != '' && secrets.KEYSTORE_PASSWORD || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: app-debug
