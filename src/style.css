@@ -85,6 +85,8 @@ button.link { border: none; background: none; color: var(--accent); padding: 0 4
 
 .row { display: flex; gap: 8px; margin-top: 16px; }
 .row > button { flex: 1; }
+.row > button.big { flex: 2; }
+.entries + button { margin-top: 8px; }
 .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .links { display: flex; gap: 6px; margin: 16px 0; }
@@ -131,8 +133,6 @@ li.archived .name { color: var(--muted); }
 details > summary { cursor: pointer; padding: 4px 0; }
 .skipped { margin-top: 8px; }
 .skipped > summary { color: var(--muted); }
-.notes { margin: 20px 0 0; }
-.notes > summary { font-weight: 600; }
 
 /* Forms */
 input[type='text'], textarea {

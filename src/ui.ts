@@ -122,11 +122,11 @@ export function stepper(text: string, onStep: (dir: 1 | -1) => string, label = '
   )
 }
 
-/** The exercise's global notes, collapsible and editable (shared by Log and Exercise). */
-export function notesBlock(ex: Exercise, open: boolean): HTMLElement {
+/** The exercise's global notes, editable (shared by Log and Exercise). */
+export function notesBlock(ex: Exercise): HTMLElement {
   const save = debounce(400, (text: string) => app.store.putExercise({ ...ex, notes: text }))
-  return h('details', { class: 'notes', open },
-    h('summary', null, '📝 Exercise notes', ex.notes ? '' : h('span', { class: 'muted' }, ' (empty)')),
+  return h('div', { class: 'notes' },
+    h('h2', { class: 'section' }, 'Exercise notes'),
     h('textarea', { rows: 3, placeholder: 'Notes for every session (technique, machine settings, …)', value: ex.notes, oninput: (e: Event) => {
       ex = { ...ex, notes: (e.target as HTMLTextAreaElement).value }
       save(ex.notes)

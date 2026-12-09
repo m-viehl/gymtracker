@@ -68,7 +68,7 @@ export function exerciseScreen(id: string): HTMLElement {
       update({ defaultSets: Math.min(20, Math.max(1, ex!.defaultSets + dir)) })
       return String(ex!.defaultSets)
     }, 'Default sets'),
-    notesBlock(ex, true),
+    notesBlock(ex),
     h('div', { class: 'stack' },
       h('button', { onclick: () => go(`#/progress/${ex!.id}`) }, '📈 Progress'),
       h('button', { onclick: () => { update({ archived: !ex!.archived }); app.refresh() } }, ex.archived ? '📤 Unarchive' : '🗄️ Archive'),

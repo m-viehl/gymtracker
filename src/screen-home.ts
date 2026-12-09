@@ -2,9 +2,16 @@
 
 import type { GymData, Session } from './model'
 import { doneCount, exerciseById, formatSets, localDay, openSession, startSession, typeById, typeColors } from './rules'
-import { app, formatDate, formatTime, go, h, screen } from './ui'
+import { app, attempt, confirmDialog, formatDate, formatTime, go, h, screen } from './ui'
 
 const CALENDAR_MONTHS = 4
+
+/** Asks, then deletes a finished session (a snapshot is taken first). */
+async function deleteSession(d: GymData, s: Session) {
+  const what = `${typeById(d, s.typeId)?.name ?? 'Session'} on ${formatDate(s.start)}`
+  if (!(await confirmDialog('Delete session?', `${what} with ${s.entries.length} exercises will be deleted. A backup is taken first.`, 'Delete', true))) return
+  await attempt('Deleting the session', () => app.store.deleteSession(s.id))
+}
 
 /** One session, expandable to its exercises and sets. */
 function sessionItem(d: GymData, s: Session, color: string, open = false): HTMLElement {
@@ -20,6 +27,7 @@ function sessionItem(d: GymData, s: Session, color: string, open = false): HTMLE
         const ex = exerciseById(d, id)
         return e ? h('li', null, h('span', null, ex?.name ?? '(unknown exercise)'), h('span', { class: 'muted' }, formatSets(ex, e.sets))) : null
       })),
+      s.end !== null ? h('button', { class: 'danger-outline small', onclick: () => deleteSession(d, s) }, '🗑️ Delete session') : null,
     ),
   )
 }
@@ -75,7 +83,14 @@ export function homeScreen(): HTMLElement {
     ? h('section', { class: 'card accent' },
         h('h2', null, 'Session in progress'),
         h('p', null, `${typeById(d, open.typeId)?.name ?? 'Session'} · started ${formatTime(open.start)} · ${doneCount(open)}/${open.selected.length} done`),
-        h('button', { class: 'primary big', onclick: () => go('#/session') }, '▶️ Resume session'),
+        h('div', { class: 'row' },
+          h('button', { class: 'primary big', onclick: () => go('#/session') }, '▶️ Resume session'),
+          h('button', { class: 'danger-outline', onclick: async () => {
+            const logged = open.entries.length
+            const msg = `${logged ? `${logged} logged exercise${logged > 1 ? 's' : ''} will be lost.` : 'Nothing has been logged yet.'} A backup is taken first.`
+            if (await confirmDialog('Abort session?', msg, 'Abort session', true)) await attempt('Aborting the session', () => app.store.deleteSession(open.id))
+          } }, '🗑️ Abort'),
+        ),
       )
     : h('section', { class: 'card' },
         h('h2', null, 'Start a session'),

@@ -217,6 +217,18 @@ export class Store {
     this.markDirty(monthFile(this.monthOf(s)))
   }
 
+  /** Deletes a session (aborting an open one, or removing a finished one). Takes a snapshot first; throws (and deletes nothing) if that fails. */
+  async deleteSession(id: string, now = new Date()) {
+    const s = this.data.sessions.find((x) => x.id === id)
+    if (!s) return
+    await this.snapshot(now)
+    const path = monthFile(this.monthOf(s))
+    this.data.sessions = this.data.sessions.filter((x) => x.id !== id)
+    this.months.delete(id)
+    this.markDirty(path)
+    await this.flushOrThrow()
+  }
+
   // --- Sessions ending (with a snapshot) ---
 
   async endSession(s: Session, now = new Date()) {
