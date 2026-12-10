@@ -75,6 +75,7 @@ export function progressScreen(id: string): HTMLElement {
   }
   return screen(`${ex.name}: progress`, `#/exercise/${id}`,
     points.length ? null : h('p', { class: 'muted' }, 'Nothing logged for this exercise yet.'),
+    points.length && !ex.trackWeight && !ex.trackReps ? h('p', { class: 'muted' }, 'This exercise records only the number of sets, so there is nothing to plot.') : null,
     points.length && ex.trackWeight ? chart('Average weight per set (kg)', 'kg', points, (p) => p.avgWeight, pick) : null,
     points.length && ex.trackReps ? chart('Average reps per set', 'reps', points, (p) => p.avgReps, pick) : null,
     detail,

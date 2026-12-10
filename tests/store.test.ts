@@ -159,10 +159,45 @@ describe('backups', () => {
   it('auto-ends a forgotten session with a snapshot', async () => {
     const s = await filled()
     s.putSession(session('open', '2026-11-24T10:00:00Z', { end: null, endedBy: null }))
-    expect(await s.autoEnd(new Date('2026-11-24T12:00:00Z'))).toBe(false)
-    expect(await s.autoEnd(new Date('2026-11-24T14:00:00Z'))).toBe(true)
+    expect(s.autoEnd(new Date('2026-11-24T12:00:00Z'))).toBe(false)
+    expect(s.autoEnd(new Date('2026-11-24T14:00:00Z'))).toBe(true)
     expect(s.data.sessions.find((x) => x.id === 'open')).toMatchObject({ end: '2026-11-24T10:00:00Z', endedBy: 'auto' })
+    await s.flush() // the snapshot is written in the background
     expect(await listBackups(folder)).toHaveLength(1)
+  })
+
+  it('ends a session in memory at once and writes its snapshot in the background', async () => {
+    const s = await filled()
+    const busy: boolean[] = []
+    s.onBusy = (b) => busy.push(b)
+    const open = startSession(s.data.sessionTypes[0], s.data, now)
+    s.putSession(open)
+    const written = s.endSession(open, now)
+    expect(s.data.sessions.find((x) => x.id === open.id)?.end).not.toBeNull()
+    expect(await listBackups(folder)).toEqual([])
+    await written
+    expect(await listBackups(folder)).toHaveLength(1)
+    expect(json(folder, 'sessions/2026-11.json').sessions.find((x: { id: string }) => x.id === open.id).endedBy).toBe('manual')
+    expect(busy).toEqual([true, false])
+  })
+
+  it('reports a failed background snapshot', async () => {
+    const s = await filled()
+    const open = startSession(s.data.sessionTypes[0], s.data, now)
+    s.putSession(open)
+    folder.faults.failWrite = /backups/
+    await s.endSession(open, now)
+    expect(s.error).toMatch(/backup/)
+    expect(json(folder, 'sessions/2026-11.json').sessions.find((x: { id: string }) => x.id === open.id).end).not.toBeNull()
+  })
+
+  it('rotates old backups after deleting a session', async () => {
+    const s = await filled()
+    s.setSettings({ ...s.data.settings, backupsToKeep: 1 })
+    await s.snapshot(new Date(now.getTime() - 60_000))
+    await s.deleteSession('s1', now)
+    await s.flush()
+    expect(await listBackups(folder)).toEqual(['gym-20261124-180000.json'])
   })
 })
 

@@ -214,3 +214,11 @@ textarea { resize: vertical; }
 .recent { margin-top: 8px; }
 .recent > summary { font-weight: 600; color: var(--muted); }
 .day-detail:empty { display: none; }
+
+/* "Saving…" hint while the write queue works (main.ts). */
+.saving {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 10;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 14px; font-size: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); pointer-events: none;
+}
+.saving[hidden] { display: none; }

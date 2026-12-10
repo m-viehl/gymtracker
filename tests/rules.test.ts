@@ -48,6 +48,8 @@ describe('display', () => {
     const plain = (x: string) => x.replace(/[\u00a0\u2002]/g, ' ')
     expect(plain(formatSets(ex('e'), sets))).toBe('40 kg × 10 | 42.5 kg × –')
     expect(plain(formatSets(ex('e', { trackReps: false }), sets))).toBe('40 kg | 42.5 kg')
+    expect(formatSets(ex('e', { trackReps: false, trackWeight: false }), sets)).toBe('2 sets')
+    expect(prefill(ex('e', { trackReps: false, trackWeight: false, defaultSets: 2 }), undefined)).toEqual([{}, {}])
   })
 
   it('plots only values that exist and are tracked', () => {
@@ -78,8 +80,20 @@ describe('sessions', () => {
     expect(s.skipped).toEqual(['a'])
     expect(s.entries).toEqual([])
     s = select(s, 'a', now)
-    expect(s.selected).toEqual(['b', 'a'])
+    expect(s.selected).toEqual(['b', 'a']) // without the type's order: at the end
     expect(s.skipped).toEqual([])
+  })
+
+  it('puts a skipped exercise back at its place in the type', () => {
+    const order = ['a', 'b', 'c', 'd']
+    let s = startSession({ ...type, exerciseIds: order }, { ...d, exercises: order.map((id) => ex(id)) }, now)
+    s = select(s, 'x', now, order) // not in the type: end
+    s = skip(skip(s, 'a', now), 'c', now)
+    expect(s.selected).toEqual(['b', 'd', 'x'])
+    s = select(s, 'c', now, order)
+    expect(s.selected).toEqual(['b', 'c', 'd', 'x'])
+    s = select(s, 'a', now, order)
+    expect(s.selected).toEqual(['a', 'b', 'c', 'd', 'x'])
   })
 
   it('counts only exercises marked done', () => {
