@@ -38,6 +38,7 @@ export function formatSet(ex: Exercise | undefined, s: SetEntry): string {
 
 /** Sets separated by a spaced pipe, so "20 kg × 8 | 21 kg × 10" can't be misread as "8,21 kg". */
 export function formatSets(ex: Exercise | undefined, sets: SetEntry[]): string {
+  if (ex && !ex.trackWeight && !ex.trackReps) return sets.length === 1 ? '1 set' : `${sets.length} sets`
   return sets.map((s) => formatSet(ex, s)).join('\u2002|\u2002')
 }
 
@@ -116,10 +117,24 @@ export function skip(s: Session, exerciseId: string, now: Date): Session {
   }
 }
 
-/** Puts a skipped exercise back, or adds any exercise to the selection (at the end). */
-export function select(s: Session, exerciseId: string, now: Date): Session {
+/**
+ * Puts a skipped exercise back, or adds any exercise to the selection. An exercise of the session type ([order]) goes back to its place:
+ * right after the last selected exercise that comes before it in the type. Others go to the end.
+ */
+export function select(s: Session, exerciseId: string, now: Date, order: string[] = []): Session {
   if (s.selected.includes(exerciseId)) return s
-  return { ...s, selected: [...s.selected, exerciseId], skipped: s.skipped.filter((id) => id !== exerciseId), lastEdit: now.toISOString() }
+  const selected = [...s.selected]
+  const pos = order.indexOf(exerciseId)
+  if (pos < 0) selected.push(exerciseId)
+  else {
+    let at = 0
+    selected.forEach((id, i) => {
+      const k = order.indexOf(id)
+      if (k >= 0 && k < pos) at = i + 1
+    })
+    selected.splice(at, 0, exerciseId)
+  }
+  return { ...s, selected, skipped: s.skipped.filter((id) => id !== exerciseId), lastEdit: now.toISOString() }
 }
 
 export function setEntry(s: Session, e: Entry, now: Date): Session {

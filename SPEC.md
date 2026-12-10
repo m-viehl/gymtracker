@@ -16,6 +16,7 @@ Personal, sideloaded Android app. One user, one phone, data as JSON files in a f
 - Turn each metric on or off per exercise:
   - **weight**
   - **reps per set**
+  - With **neither**, only the number of sets is recorded (at least 1); the log screen shows a single −/+ for the set count and there is no plot.
 - Default number of sets per exercise is **3** and can be edited.
 - **Global notes** per exercise: free text. Editable from both the exercise editor and the logging screen; both edit the same text.
 - **Progress plot** per exercise: one point per session, showing the average weight per set and the average reps per set over time. Reachable from both the exercise editor and the logging screen.
@@ -33,8 +34,9 @@ Stored entries are never changed when the metric configuration changes. **What i
 
 ### Sessions
 - Start a session by picking a session type. All of that type's (non-archived) exercises start out selected.
-- **Skip button** on every exercise in the session list: one tap removes the exercise from this session's selection.
-  - Skipped exercises are listed in a collapsed "Skipped" section at the bottom. One tap puts an exercise back.
+- **Skip button** on every exercise in the session list: one tap removes the exercise from this session's selection. It is disabled for exercises marked done.
+  - Skipped exercises are listed in a collapsed "Skipped" section at the bottom. One tap puts an exercise back, at its place in the session type's
+    order (right after the last selected exercise that comes before it in the type). Exercises that aren't in the type go to the end.
   - If the exercise already has data, ask for confirmation first. Confirming discards that entry.
 - **Edit selection**: add any exercise from the global list to the current session. Removing one works like Skip, including the confirmation.
 - Logging an exercise (separate screen, see "Log"):
@@ -56,9 +58,11 @@ Stored entries are never changed when the metric configuration changes. **What i
     as **in progress**; the session list shows it as in progress (✏️) until "Done" is tapped.
 - **Deleting**: aborting the open session (Home) and deleting a finished one (Recent sessions / calendar day) both ask for confirmation,
   take a snapshot first and then remove the session from its month file. If the snapshot fails, nothing is deleted.
+  The user waits for the snapshot and the month file; deleting old backups beyond `backupsToKeep` happens afterwards in the background.
 - **Session timing**
   - Start = when the session is created.
-  - The session can be ended manually.
+  - The session can be ended manually. It ends at once (the app goes back to Home); the files and the snapshot are written in the background,
+    and a failure shows in the error banner like any other failed save.
   - **Auto-end**: if a session is still open and the last edit was more than `autoEndHours` (setting, default 3) ago, it is closed with end = last edit time.
     Check this lazily on app start/resume; there is no background job.
   - Only one session can be open at a time. Opening the app with an open session goes straight back into it.
@@ -93,7 +97,8 @@ device except through the folder. The files are ordinary files in shared storage
 - A missing file means "empty" (or default settings). It is created on the first change.
 - Files the app doesn't recognise are ignored (e.g. sync-tool conflict copies).
 - Each file is read completely at start and rewritten completely on every change to it. The data is tiny, so this is fine.
-- All writes go through one queue, one at a time, in order.
+- All writes go through one queue, one at a time, in order. Changes are made in memory first and written in the background; a small
+  "Saving…" hint appears while the queue has been busy for a moment.
 
 ### Safe writes (per file)
 Write `name.json.new`, delete `name.json`, rename `name.json.new` to `name.json`.
@@ -215,6 +220,9 @@ A single-page app; each screen has its own URL hash, so the browser history (and
 - (2026-12-06) Sets are listed as `20 kg × 8 | 21 kg × 10` (spaced pipe; a set never wraps), so values can't be misread across sets.
 - (2026-12-06) Web UI in a Capacitor shell instead of native Views. SAF folder is the only storage; data split into several files with monthly session files;
   settings live in the folder. Metric changes hide/blank values instead of changing data. Number entry with −/+ buttons.
+
+- (2026-12-10) Exercises may track neither weight nor reps (sets only). Ending a session and auto-end don't wait for the snapshot;
+  deletes still wait for theirs (it is the safety net), but not for backup rotation.
 
 ## Out of scope for now
 

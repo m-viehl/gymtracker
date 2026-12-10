@@ -60,20 +60,30 @@ export function logScreen(exerciseId: string): HTMLElement {
     ex.trackReps ? metric(i, 'reps', String, stepReps) : null,
   )
 
+  const removeSet = () => {
+    entry.sets.pop()
+    for (const m of ['weight', 'reps']) seen.delete(`${entry.sets.length}:${m}`)
+    save()
+  }
   const sets = h('div', { class: 'sets' })
-  const renderSets = () => sets.replaceChildren(
+  // Neither weight nor reps: only the number of sets (at least 1).
+  const setCount = () => h('div', { class: 'set-count' },
+    h('h2', { class: 'section' }, 'Sets'),
+    stepper(String(entry.sets.length), (dir) => {
+      if (dir > 0) entry.sets = addSet(ex, entry.sets)
+      else if (entry.sets.length > 1) removeSet()
+      save()
+      return String(entry.sets.length)
+    }, 'Sets'),
+  )
+  const renderSets = () => sets.replaceChildren(...(!ex.trackWeight && !ex.trackReps ? [setCount()] : [
     h('div', { class: 'set head' }, h('span', { class: 'set-no' }, '#'), ex.trackWeight ? h('span', null, 'Weight (kg)') : null, ex.trackReps ? h('span', null, 'Reps') : null),
     ...entry.sets.map(setRow),
     h('div', { class: 'row' },
-      h('button', { disabled: entry.sets.length <= 1, onclick: () => {
-        entry.sets.pop()
-        for (const m of ['weight', 'reps']) seen.delete(`${entry.sets.length}:${m}`)
-        save()
-        renderSets()
-      } }, '➖ Remove set'),
+      h('button', { disabled: entry.sets.length <= 1, onclick: () => { removeSet(); renderSets() } }, '➖ Remove set'),
       h('button', { onclick: () => { entry.sets = addSet(ex, entry.sets); save(); renderSets() } }, '➕ Add set'),
     ),
-  )
+  ]))
   renderSets()
 
   const verdicts = h('div', { class: 'segmented', role: 'group', 'aria-label': 'Verdict' })

@@ -55,9 +55,12 @@ export class Store {
   error: string | null = null
   /** Called when [error] changes. */
   onStatus: () => void = () => {}
+  /** Called when the write queue starts or stops working (for a "Saving…" hint). */
+  onBusy: (busy: boolean) => void = () => {}
 
   private dirty = new Set<string>()
   private queue: Promise<void> = Promise.resolve()
+  private tasks = 0
 
   private constructor(public folder: Folder, public data: GymData, private months: Map<string, string>) {}
 
@@ -145,9 +148,19 @@ export class Store {
 
   // --- Saving ---
 
+  /** Runs [fn] after everything queued before it. All writes go through here, one at a time (SPEC.md "Files"). */
+  private enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.tasks++ === 0) this.onBusy(true)
+    const p = this.queue.then(fn)
+    this.queue = p.then(() => {}, () => {}).then(() => {
+      if (--this.tasks === 0) this.onBusy(false)
+    })
+    return p
+  }
+
   private markDirty(...paths: string[]) {
     for (const p of paths) this.dirty.add(p)
-    this.queue = this.queue.then(() => this.writeDirty())
+    void this.enqueue(() => this.writeDirty())
   }
 
   private async writeDirty() {
@@ -167,8 +180,7 @@ export class Store {
 
   /** Waits until all pending writes have been tried; retries failed ones. */
   async flush(): Promise<void> {
-    this.queue = this.queue.then(() => this.writeDirty())
-    await this.queue
+    await this.enqueue(() => this.writeDirty())
   }
 
   /** Like flush, but throws if anything couldn't be saved. */
@@ -217,31 +229,36 @@ export class Store {
     this.markDirty(monthFile(this.monthOf(s)))
   }
 
-  /** Deletes a session (aborting an open one, or removing a finished one). Takes a snapshot first; throws (and deletes nothing) if that fails. */
+  /**
+   * Deletes a session (aborting an open one, or removing a finished one). Takes a snapshot first; throws (and deletes nothing) if that fails.
+   * Old backups are rotated afterwards in the background, so the caller only waits for the snapshot and the month file.
+   */
   async deleteSession(id: string, now = new Date()) {
     const s = this.data.sessions.find((x) => x.id === id)
     if (!s) return
-    await this.snapshot(now)
+    await this.snapshot(now, false)
     const path = monthFile(this.monthOf(s))
     this.data.sessions = this.data.sessions.filter((x) => x.id !== id)
     this.months.delete(id)
     this.markDirty(path)
     await this.flushOrThrow()
+    void this.enqueue(() => rotateBackups(this.folder, this.data.settings.backupsToKeep)).catch(() => {})
   }
 
-  // --- Sessions ending (with a snapshot) ---
+  // --- Sessions ending (with a snapshot in the background) ---
 
-  async endSession(s: Session, now = new Date()) {
+  /** Ends [s] in memory right away. The returned promise (snapshot written) need not be awaited; failures show in [error]. */
+  endSession(s: Session, now = new Date()): Promise<void> {
     this.putSession(endSession(s, now))
-    await this.snapshotQuietly(now)
+    return this.snapshotQuietly(now)
   }
 
-  /** Closes a forgotten open session (SPEC.md "Auto-end"). Returns true if one was closed. */
-  async autoEnd(now = new Date()): Promise<boolean> {
+  /** Closes a forgotten open session (SPEC.md "Auto-end"). Returns true if one was closed; its snapshot is written in the background. */
+  autoEnd(now = new Date()): boolean {
     const s = autoEnd(this.data, now, this.data.settings.autoEndHours)
     if (!s) return false
     this.putSession(s)
-    await this.snapshotQuietly(now)
+    void this.snapshotQuietly(now)
     return true
   }
 
@@ -256,10 +273,15 @@ export class Store {
 
   // --- Backups ---
 
-  /** Saves everything, then writes a bundle to backups/ and deletes the oldest beyond backupsToKeep. Throws on failure. */
-  async snapshot(now = new Date()): Promise<string> {
-    await this.flushOrThrow()
-    return writeSnapshot(this.folder, this.data, this.monthOf, now)
+  /** Saves everything, then writes a bundle to backups/ and (with [rotate]) deletes the oldest beyond backupsToKeep. Throws on failure. */
+  snapshot(now = new Date(), rotate = true): Promise<string> {
+    return this.enqueue(async () => {
+      await this.writeDirty()
+      if (this.error) throw new Error(this.error)
+      const name = await writeSnapshot(this.folder, this.data, this.monthOf, now)
+      if (rotate) await rotateBackups(this.folder, this.data.settings.backupsToKeep)
+      return name
+    })
   }
 
   exportText(now = new Date()): string {
@@ -332,9 +354,11 @@ export class Store {
 }
 
 async function writeSnapshot(folder: Folder, data: GymData, monthOf: (s: Session) => string, now: Date): Promise<string> {
-  const existing = await folder.list(BACKUPS_DIR)
-  const name = backupName(now, existing)
+  const name = backupName(now, await folder.list(BACKUPS_DIR))
   await folder.write(`${BACKUPS_DIR}/${name}`, bundleText(data, monthOf, now))
-  for (const old of backupsToDelete([...existing, name], data.settings.backupsToKeep)) await folder.delete(`${BACKUPS_DIR}/${old}`)
   return name
+}
+
+async function rotateBackups(folder: Folder, keep: number) {
+  for (const old of backupsToDelete(await folder.list(BACKUPS_DIR), keep)) await folder.delete(`${BACKUPS_DIR}/${old}`)
 }

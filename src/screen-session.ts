@@ -1,7 +1,7 @@
 // The current session: selected exercises with Skip, skipped section, add exercise, end (SPEC.md "Screens" 3).
 
 import { doneCount, entryOf, exerciseById, formatSets, openSession, select, skip, typeById } from './rules'
-import { app, attempt, choiceDialog, confirmDialog, formatTime, go, h, screen } from './ui'
+import { app, choiceDialog, confirmDialog, formatTime, go, h, screen } from './ui'
 
 export function sessionScreen(): HTMLElement {
   const d = app.store.data
@@ -10,6 +10,7 @@ export function sessionScreen(): HTMLElement {
     setTimeout(() => go('#/', true))
     return h('div')
   }
+  const order = typeById(d, s.typeId)?.exerciseIds ?? []
   const name = (id: string) => exerciseById(d, id)?.name ?? '(unknown exercise)'
 
   const doSkip = async (id: string) => {
@@ -24,7 +25,7 @@ export function sessionScreen(): HTMLElement {
     if (!candidates.length) return void (await confirmDialog('Add exercise', 'All exercises are already in this session.'))
     const id = await choiceDialog('Add exercise', null, candidates.map((e) => ({ key: e.id, label: e.name })))
     if (!id) return
-    app.store.putSession(select(s, id, new Date()))
+    app.store.putSession(select(s, id, new Date(), order))
     app.refresh()
   }
 
@@ -32,7 +33,9 @@ export function sessionScreen(): HTMLElement {
     const missing = s.selected.length - doneCount(s)
     const msg = missing > 0 ? `${missing} exercise${missing > 1 ? 's are' : ' is'} not done yet.` : 'All exercises are done.'
     if (!(await confirmDialog('End session?', msg, 'End session'))) return
-    if (await attempt('Ending the session', () => app.store.endSession(s))) go('#/', true)
+    // The backup is written in the background; a failure shows in the status banner.
+    void app.store.endSession(s)
+    go('#/', true)
   }
 
   const skipped = s.skipped.filter((id) => !s.selected.includes(id))
@@ -48,7 +51,7 @@ export function sessionScreen(): HTMLElement {
             h('span', { class: 'muted small' }, e ? `${e.done ? '' : 'in progress · '}${formatSets(exerciseById(d, id), e.sets)}` : 'not started'),
           ),
         ),
-        h('button', { class: 'skip', onclick: () => doSkip(id) }, '⏭️ Skip'),
+        h('button', { class: 'skip', disabled: e?.done === true, onclick: () => doSkip(id) }, '⏭️ Skip'),
       )
     })),
     s.selected.length ? null : h('p', { class: 'muted' }, 'No exercises selected.'),
@@ -57,7 +60,7 @@ export function sessionScreen(): HTMLElement {
           h('summary', null, `Skipped (${skipped.length})`),
           h('ul', { class: 'list' }, skipped.map((id) => h('li', null,
             h('span', { class: 'name' }, name(id)),
-            h('button', { onclick: () => { app.store.putSession(select(s, id, new Date())); app.refresh() } }, '↩️ Put back'),
+            h('button', { onclick: () => { app.store.putSession(select(s, id, new Date(), order)); app.refresh() } }, '↩️ Put back'),
           ))),
         )
       : null,

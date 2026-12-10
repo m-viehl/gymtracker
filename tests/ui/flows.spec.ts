@@ -27,6 +27,52 @@ async function addExercise(page: Page, name: string) {
   await page.getByRole('button', { name: 'Back' }).click()
 }
 
+test('an exercise with neither weight nor reps only counts sets', async ({ page }) => {
+  await page.goto('/')
+  await chooseFolder(page)
+  await page.getByRole('button', { name: 'Exercises' }).click()
+  await addExercise(page, 'Squat')
+  await addExercise(page, 'Plank')
+  await addExercise(page, 'Row')
+  await page.getByRole('button', { name: /Plank/ }).click()
+  await page.getByRole('checkbox', { name: 'Weight' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Reps' }).uncheck()
+  await expect(page.getByRole('checkbox', { name: 'Reps' })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('button', { name: /Plank/ })).toContainText('sets only')
+  await page.getByRole('button', { name: 'Back' }).click()
+
+  await page.getByRole('button', { name: 'Session types' }).click()
+  await page.getByRole('button', { name: '➕ Add session type' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('Legs')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  for (const n of ['Squat', 'Plank', 'Row']) await page.getByRole('checkbox', { name: n }).check()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Legs', exact: true }).click()
+
+  // Skip and put back: it returns to its place, not the end.
+  await page.getByRole('listitem').filter({ hasText: 'Squat' }).getByRole('button', { name: 'Skip' }).click()
+  await page.getByText('Skipped (1)').click()
+  await page.getByRole('button', { name: 'Put back' }).click()
+  await expect(page.locator('.exercises .name')).toHaveText(['Squat', 'Plank', 'Row'])
+
+  await page.getByRole('button', { name: /Plank/ }).click()
+  await expect(page.getByText('Weight (kg)')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sets minus' }).click()
+  await page.getByRole('button', { name: 'Sets minus' }).click()
+  await page.getByRole('button', { name: 'Sets minus' }).click() // stays at 1
+  await expect(page.locator('.set-count .value')).toHaveText('1')
+  await page.getByRole('button', { name: 'Sets plus' }).click()
+  await page.screenshot({ path: 'test-results/screens/light-3b-log-sets-only.png', fullPage: true })
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Plank' })).toContainText('2 sets')
+  await settle(page)
+  const f = await files(page)
+  const month = Object.keys(f).find((p) => /^sessions\/\d{4}-\d{2}\.json$/.test(p))!
+  expect(f[month].sessions[0].entries[0].sets).toEqual([{}, {}])
+})
+
 test('first launch: choose a folder, set up, log a session, skip, end', async ({ page }) => {
   await page.goto('/')
   await chooseFolder(page)
@@ -62,12 +108,18 @@ test('first launch: choose a folder, set up, log a session, skip, end', async ({
   await page.getByRole('button', { name: 'Back' }).click() // changed but not done: in progress
   await expect(page.getByText('0/2 done')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Bench press' })).toContainText('in progress')
+  // Skipping a logged exercise asks first; cancel keeps it.
+  await page.getByRole('listitem').filter({ hasText: 'Bench press' }).getByRole('button', { name: 'Skip' }).click()
+  await expect(page.getByRole('dialog')).toContainText('already has data')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
   await page.getByRole('button', { name: /Bench press/ }).click()
   await expect(page.locator('.stepper.suggested')).toHaveCount(4) // still remembered
   await page.getByRole('button', { name: '🟰 Keep' }).click()
   await page.getByPlaceholder('How did it go?').fill('ok')
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByText('1/2 done')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bench press' }).getByRole('button', { name: 'Skip' })).toBeDisabled() // done: no skip
 
   await page.getByRole('button', { name: /Dips/ }).click()
   await expect(page.getByText('Weight (kg)')).toHaveCount(0) // Dips doesn't track weight
@@ -76,11 +128,6 @@ test('first launch: choose a folder, set up, log a session, skip, end', async ({
 
   await page.getByRole('listitem').filter({ hasText: 'Dips' }).getByRole('button', { name: 'Skip' }).click()
   await expect(page.getByText('Skipped (1)')).toBeVisible()
-
-  // Skipping a logged exercise asks first; cancel keeps it.
-  await page.getByRole('listitem').filter({ hasText: 'Bench press' }).getByRole('button', { name: 'Skip' }).click()
-  await expect(page.getByRole('dialog')).toContainText('already has data')
-  await page.getByRole('button', { name: 'Cancel' }).click()
 
   await page.getByRole('button', { name: 'End session' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'End session' }).click()

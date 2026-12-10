@@ -20,7 +20,7 @@ export function exercisesScreen(): HTMLElement {
     h('ul', { class: 'list' }, list.map((e) => h('li', { class: e.archived ? 'archived' : '' },
       h('button', { class: 'row-main', onclick: () => go(`#/exercise/${e.id}`) },
         h('span', { class: 'name' }, e.name),
-        h('span', { class: 'muted small' }, [e.trackWeight && 'weight', e.trackReps && 'reps'].filter(Boolean).join(' + ') + (e.archived ? ' · archived' : '')),
+        h('span', { class: 'muted small' }, ([e.trackWeight && 'weight', e.trackReps && 'reps'].filter(Boolean).join(' + ') || 'sets only') + (e.archived ? ' · archived' : '')),
       ),
     ))),
     list.length ? null : h('p', { class: 'muted' }, 'No exercises yet.'),
@@ -45,15 +45,7 @@ export function exerciseScreen(id: string): HTMLElement {
   const saveName = debounce(400, (name: string) => { if (name.trim()) update({ name: name.trim() }) })
 
   const metric = (key: 'trackWeight' | 'trackReps', label: string) => h('label', { class: 'toggle' },
-    h('input', { type: 'checkbox', checked: ex![key], onchange: (e: Event) => {
-      const input = e.target as HTMLInputElement
-      const other = key === 'trackWeight' ? ex!.trackReps : ex!.trackWeight
-      if (!input.checked && !other) {
-        input.checked = true // at least one metric
-        return
-      }
-      update({ [key]: input.checked })
-    } }),
+    h('input', { type: 'checkbox', checked: ex![key], onchange: (e: Event) => update({ [key]: (e.target as HTMLInputElement).checked }) }),
     ` ${label}`,
   )
 
@@ -62,7 +54,7 @@ export function exerciseScreen(id: string): HTMLElement {
     h('h2', { class: 'section' }, 'Record per set'),
     metric('trackWeight', 'Weight'),
     metric('trackReps', 'Reps'),
-    h('p', { class: 'muted small' }, 'Turning a metric off only hides it; recorded values are kept and come back when you turn it on again.'),
+    h('p', { class: 'muted small' }, 'With neither, only the number of sets is recorded. Turning a metric off only hides it; recorded values are kept and come back when you turn it on again.'),
     h('h2', { class: 'section' }, 'Default number of sets'),
     stepper(String(ex.defaultSets), (dir) => {
       update({ defaultSets: Math.min(20, Math.max(1, ex!.defaultSets + dir)) })

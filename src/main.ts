@@ -46,12 +46,13 @@ app.show = () => render(false)
 app.setStore = (s: Store) => {
   app.store = s
   s.onStatus = app.refresh
+  s.onBusy = showSaving
   app.refresh()
 }
 
 async function start(store: Store) {
   app.setStore(store)
-  await store.autoEnd()
+  store.autoEnd()
   if (openSession(store.data) && ['', '#', '#/'].includes(location.hash)) go('#/session')
   else app.show()
   if (store.warnings.length) await alertDialog('Some files needed repair', h('ul', null, store.warnings.map((w) => h('li', null, w))))
@@ -77,8 +78,18 @@ async function boot() {
 
 window.addEventListener('popstate', () => app.show())
 
-async function resumed() {
-  if (app.store && (await app.store.autoEnd())) app.refresh()
+function resumed() {
+  if (app.store?.autoEnd()) app.refresh()
+}
+
+// A small "Saving…" hint while the write queue works. Shown only if it takes a moment, so quick saves don't flicker.
+const saving = h('div', { class: 'saving', role: 'status', hidden: true }, 'Saving…')
+document.body.append(saving)
+let savingTimer: ReturnType<typeof setTimeout> | undefined
+function showSaving(busy: boolean) {
+  clearTimeout(savingTimer)
+  if (busy) savingTimer = setTimeout(() => { saving.hidden = false }, 400)
+  else saving.hidden = true
 }
 
 if (native) {
@@ -91,7 +102,7 @@ if (native) {
 } else {
   // Browser preview: lets UI tests reach the store (e.g. to inject folder faults).
   ;(window as unknown as { gym: typeof app }).gym = app
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void resumed() })
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed() })
 }
 
 void boot()
