@@ -32,12 +32,12 @@ export async function seedDemo(now = new Date()): Promise<void> {
   const sets = (n: number, weight: number | null, reps: number): SetEntry[] =>
     Array.from({ length: n }, (_, i) => (weight === null ? { reps: reps - i } : { weight, reps: reps - i }))
   const day = 24 * 3600_000
-  for (let w = 6; w >= 1; w--) {
+  for (let w = 10; w >= 1; w--) {
     for (const [type, offset] of [[push, 3], [legs, 1]] as const) {
       const start = new Date(now.getTime() - w * 7 * day - offset * day)
       start.setHours(18, 0, 0, 0)
       const end = new Date(start.getTime() + 70 * 60_000).toISOString()
-      const k = 6 - w
+      const k = 10 - w
       const entries = type === push
         ? [
             { exerciseId: bench.id, sets: sets(3, 40 + 2.5 * Math.floor(k / 2), 10), verdict: k % 2 ? 'increase' as const : 'keep' as const, note: k === 3 ? 'Felt strong' : '', done: true },

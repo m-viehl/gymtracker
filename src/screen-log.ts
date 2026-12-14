@@ -4,7 +4,7 @@ import type { Entry, SetEntry } from './model'
 import {
   addSet, entryOf, exerciseById, formatSets, formatWeight, openSession, prefill, previousEntry, setEntry, stepReps, stepWeight, suggestedSet,
 } from './rules'
-import { app, back, debounce, formatDate, go, h, notesBlock, screen, stepper, verdictLabel, VERDICTS } from './ui'
+import { app, back, delayed, formatDate, go, h, notesBlock, screen, stepper, verdictLabel, VERDICTS } from './ui'
 
 /** Values the user changed or tapped, per session and exercise ("<set>:<metric>"). Only kept while the app runs. */
 const touched = new Map<string, Set<string>>()
@@ -24,11 +24,11 @@ export function logScreen(exerciseId: string): HTMLElement {
   const seen = touched.get(`${s.id}/${ex.id}`) ?? new Set<string>()
   touched.set(`${s.id}/${ex.id}`, seen)
 
-  const save = () => {
+  // Changes are saved 3 s after the last one, and at once on Done, when leaving the screen or when the app goes to the background.
+  const save = delayed(3000, () => {
     const cur = openSession(app.store.data)
     if (cur) app.store.putSession(setEntry(cur, structuredClone(entry), new Date()))
-  }
-  const saveSoon = debounce(400, save)
+  })
 
   // A value still equal to its suggestion (from last time, or the default) is grey until it is changed or tapped.
   const suggested = (i: number, m: 'weight' | 'reps') =>
@@ -116,7 +116,7 @@ export function logScreen(exerciseId: string): HTMLElement {
     h('h2', { class: 'section' }, 'Note for this session'),
     h('textarea', { rows: 2, value: entry.note, placeholder: 'How did it go?', oninput: (e: Event) => {
       entry.note = (e.target as HTMLTextAreaElement).value
-      saveSoon()
+      save()
     } }),
     notesBlock(ex),
     h('div', { class: 'row' },
@@ -124,6 +124,7 @@ export function logScreen(exerciseId: string): HTMLElement {
       h('button', { class: 'primary big', onclick: () => {
         entry.done = true
         save()
+        save.flush()
         back('#/session')
       } }, '✅ Done'),
     ),

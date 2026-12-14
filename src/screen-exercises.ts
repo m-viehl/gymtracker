@@ -2,7 +2,7 @@
 
 import { newId, type Exercise } from './model'
 import { exerciseById } from './rules'
-import { app, debounce, go, h, notesBlock, promptDialog, screen, stepper } from './ui'
+import { app, delayed, go, h, notesBlock, promptDialog, screen, stepper } from './ui'
 
 let showArchived = false
 
@@ -42,7 +42,7 @@ export function exerciseScreen(id: string): HTMLElement {
     ex = { ...exerciseById(app.store.data, id)!, ...change }
     app.store.putExercise(ex)
   }
-  const saveName = debounce(400, (name: string) => { if (name.trim()) update({ name: name.trim() }) })
+  const saveName = delayed(1000, (name: string) => { if (name.trim()) update({ name: name.trim() }) })
 
   const metric = (key: 'trackWeight' | 'trackReps', label: string) => h('label', { class: 'toggle' },
     h('input', { type: 'checkbox', checked: ex![key], onchange: (e: Event) => update({ [key]: (e.target as HTMLInputElement).checked }) }),
