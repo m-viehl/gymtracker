@@ -14,7 +14,10 @@ function s(tag: string, attrs: Record<string, string | number>, ...children: (SV
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-/** A line chart of [values] (null = no point). Calls [onPick] with the index of a tapped point. */
+/**
+ * A line chart of [values] (null = no point). Calls [onPick] with the index of a tapped point.
+ * Each dot carries data-i (its index in [points]) so the screen can highlight the selected session in every chart.
+ */
 function chart(title: string, unit: string, points: ProgressPoint[], value: (p: ProgressPoint) => number | null, onPick: (i: number) => void): HTMLElement {
   const W = 340, H = 150, L = 40, R = 12, T = 12, B = 26
   const vals = points.map(value)
@@ -34,17 +37,18 @@ function chart(title: string, unit: string, points: ProgressPoint[], value: (p: 
     svg.append(s('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }))
     svg.append(s('text', { x: L - 6, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, fmt(v)))
   }
-  // Date labels: at most ~5, always including first and last.
+  // Date labels: at most ~5, always including first and last. A regular label too close to the last one is dropped, so they can't overlap.
   const every = Math.max(1, Math.ceil(points.length / 5))
+  const last = points.length - 1
   points.forEach((p, i) => {
-    if (i % every === 0 || i === points.length - 1)
+    if (i === last || (i % every === 0 && (i === 0 || x(last) - x(i) >= 60)))
       svg.append(s('text', { x: x(i), y: H - 8, class: 'axis', 'text-anchor': i === 0 && points.length > 1 ? 'start' : i === points.length - 1 && points.length > 1 ? 'end' : 'middle' }, shortDate(p.session.start)))
   })
   const coords = vals.flatMap((v, i) => (v === null ? [] : [`${x(i)},${y(v)}`]))
   svg.append(s('polyline', { points: coords.join(' '), class: 'line' }))
   vals.forEach((v, i) => {
     if (v === null) return
-    const dot = s('circle', { cx: x(i), cy: y(v), r: 4.5, class: 'dot' })
+    const dot = s('circle', { cx: x(i), cy: y(v), r: 4.5, class: points[i].session.end === null ? 'dot current' : 'dot', 'data-i': i })
     const hit = s('circle', { cx: x(i), cy: y(v), r: 14, class: 'hit' }, s('title', {}, `${shortDate(points[i].session.start)}: ${fmt(v)} ${unit}`))
     hit.addEventListener('click', () => onPick(i))
     svg.append(dot, hit)
@@ -61,11 +65,16 @@ export function progressScreen(id: string): HTMLElement {
   }
   const points = progress(d, ex)
   const detail = h('div', { class: 'card detail', hidden: true })
+  const charts: HTMLElement[] = []
+  const rows: HTMLElement[] = []
+  // The selected session: its dot is highlighted in both charts, its history row too, and its details are shown above the history.
   const pick = (i: number) => {
     const p = points[i]
+    for (const c of charts) for (const dot of c.querySelectorAll('.dot')) dot.classList.toggle('selected', dot.getAttribute('data-i') === String(i))
+    rows.forEach((r, k) => r.classList.toggle('selected', k === i))
     detail.hidden = false
     detail.replaceChildren(
-      h('strong', null, formatDate(p.session.start)),
+      h('strong', null, formatDate(p.session.start), p.session.end === null ? h('span', { class: 'muted' }, ' · in progress') : null),
       h('p', null, formatSets(ex, p.entry.sets)),
       h('p', { class: 'muted small' }, [
         p.avgWeight !== null ? `avg ${formatWeight(Math.round(p.avgWeight * 10) / 10)} kg` : '',
@@ -73,17 +82,21 @@ export function progressScreen(id: string): HTMLElement {
       ].filter(Boolean).join(' · ')),
     )
   }
+  if (points.length && ex.trackWeight) charts.push(chart('Average weight per set (kg)', 'kg', points, (p) => p.avgWeight, pick))
+  if (points.length && ex.trackReps) charts.push(chart('Average reps per set', 'reps', points, (p) => p.avgReps, pick))
+  points.forEach((p, i) => rows.push(h('li', { onclick: () => pick(i) },
+    h('div', null, h('strong', null, formatDate(p.session.start)),
+      p.session.end === null ? h('span', { class: 'muted' }, ' · in progress') : null,
+      p.entry.verdict ? h('span', null, ` · ${verdictLabel(p.entry.verdict)}`) : null),
+    h('div', null, formatSets(ex, p.entry.sets)),
+    p.entry.note ? h('div', { class: 'note' }, p.entry.note) : null,
+  )))
   return screen(`${ex.name}: progress`, `#/exercise/${id}`,
     points.length ? null : h('p', { class: 'muted' }, 'Nothing logged for this exercise yet.'),
     points.length && !ex.trackWeight && !ex.trackReps ? h('p', { class: 'muted' }, 'This exercise records only the number of sets, so there is nothing to plot.') : null,
-    points.length && ex.trackWeight ? chart('Average weight per set (kg)', 'kg', points, (p) => p.avgWeight, pick) : null,
-    points.length && ex.trackReps ? chart('Average reps per set', 'reps', points, (p) => p.avgReps, pick) : null,
+    charts,
     detail,
     points.length ? h('h2', { class: 'section' }, 'History') : null,
-    h('ul', { class: 'list history' }, [...points].reverse().map((p) => h('li', null,
-      h('div', null, h('strong', null, formatDate(p.session.start)), p.entry.verdict ? h('span', null, ` · ${verdictLabel(p.entry.verdict)}`) : null),
-      h('div', null, formatSets(ex, p.entry.sets)),
-      p.entry.note ? h('div', { class: 'note' }, p.entry.note) : null,
-    ))),
+    h('ul', { class: 'list history' }, [...rows].reverse()),
   )
 }

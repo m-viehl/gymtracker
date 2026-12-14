@@ -12,7 +12,7 @@ import { sessionScreen } from './screen-session'
 import { loadErrorScreen, settingsScreen, setupScreen } from './screen-settings'
 import { typeScreen, typesScreen } from './screen-types'
 import { Store } from './store'
-import { alertDialog, app, back, go, h, promptDialog } from './ui'
+import { alertDialog, app, back, flushScreen, go, h, leaveScreen, promptDialog } from './ui'
 import './style.css'
 
 const root = document.getElementById('app')!
@@ -37,6 +37,7 @@ function route(): HTMLElement {
 function render(keepScroll: boolean) {
   if (!app.store) return
   const y = window.scrollY
+  leaveScreen() // saves the old screen's pending changes before the new one reads the data
   root.replaceChildren(route())
   window.scrollTo(0, keepScroll ? y : 0)
 }
@@ -99,10 +100,13 @@ if (native) {
     else if (!back()) void App.exitApp()
   })
   void App.addListener('resume', resumed)
+  void App.addListener('pause', flushScreen)
 } else {
   // Browser preview: lets UI tests reach the store (e.g. to inject folder faults).
   ;(window as unknown as { gym: typeof app }).gym = app
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed() })
 }
+// Screen locked or app left: save pending changes right away; Android freezes a background app after a few seconds.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushScreen() })
 
 void boot()

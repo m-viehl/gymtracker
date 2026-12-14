@@ -84,12 +84,42 @@ function statusBanner(): HTMLElement | null {
   )
 }
 
-export function debounce<A extends unknown[]>(ms: number, fn: (...a: A) => void): (...a: A) => void {
+// Delayed saves: a screen collects changes and saves them a moment after the last one. They are saved at once when the screen is left
+// or re-rendered (flushScreen + leaveScreen in main.ts) and when the app goes to the background (lock, home button).
+
+let flushers: (() => void)[] = []
+
+/** Saves all pending changes of the current screen now. */
+export function flushScreen() {
+  for (const f of flushers) f()
+}
+
+/** Called before another screen (or the same one again) is rendered. */
+export function leaveScreen() {
+  flushScreen()
+  flushers = []
+}
+
+export type Delayed<A extends unknown[]> = ((...a: A) => void) & { flush: () => void }
+
+/** Calls [fn] with the latest arguments [ms] after the last call, or earlier on flush. Bound to the screen being built. */
+export function delayed<A extends unknown[]>(ms: number, fn: (...a: A) => void): Delayed<A> {
   let t: ReturnType<typeof setTimeout> | undefined
-  return (...a) => {
+  let pending: A | null = null
+  const flush = () => {
     clearTimeout(t)
-    t = setTimeout(() => fn(...a), ms)
+    if (!pending) return
+    const a = pending
+    pending = null
+    fn(...a)
   }
+  flushers.push(flush)
+  const call = (...a: A) => {
+    pending = a
+    clearTimeout(t)
+    t = setTimeout(flush, ms)
+  }
+  return Object.assign(call, { flush })
 }
 
 export function formatDate(iso: string): string {
@@ -124,7 +154,8 @@ export function stepper(text: string, onStep: (dir: 1 | -1) => string, label = '
 
 /** The exercise's global notes, editable (shared by Log and Exercise). */
 export function notesBlock(ex: Exercise): HTMLElement {
-  const save = debounce(400, (text: string) => app.store.putExercise({ ...ex, notes: text }))
+  // From the stored exercise, so a delayed notes save can't undo another change to it (and vice versa).
+  const save = delayed(1000, (text: string) => app.store.putExercise({ ...(app.store.data.exercises.find((e) => e.id === ex.id) ?? ex), notes: text }))
   return h('div', { class: 'notes' },
     h('h2', { class: 'section' }, 'Exercise notes'),
     h('textarea', { rows: 3, placeholder: 'Notes for every session (technique, machine settings, …)', value: ex.notes, oninput: (e: Event) => {

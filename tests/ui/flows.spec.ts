@@ -187,6 +187,59 @@ test('session types: reorder exercises; sessions start in that order', async ({ 
   await expect(page.locator('.exercises .name')).toHaveText(['Calf raises', 'Romanian deadlift', 'Bench press'])
 })
 
+test('log changes are saved after a delay, at once on leaving or when the app goes to the background', async ({ page }) => {
+  await page.goto('/?demo')
+  await page.getByRole('button', { name: 'Push', exact: true }).click()
+  const entries = async () => {
+    const f = await files(page, 'Demo')
+    return Object.values(f).flatMap((m: any) => m.sessions ?? []).find((s: any) => s.end === null)?.entries ?? []
+  }
+  await page.getByRole('button', { name: /Bench press/ }).click()
+  await page.getByRole('button', { name: 'Set 1 reps plus' }).click()
+  await settle(page)
+  expect(await entries()).toEqual([]) // not yet
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await settle(page)
+  expect(await entries()).toMatchObject([{ done: false }])
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+
+  await page.getByRole('button', { name: 'Set 2 reps plus' }).click()
+  await page.getByRole('button', { name: 'Back' }).click() // leaving saves
+  await settle(page)
+  expect((await entries())[0].sets[1].reps).toBe(10) // prefilled 9, +1
+
+  await page.getByRole('button', { name: /Overhead press/ }).click()
+  await page.getByRole('button', { name: '🟰 Keep' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await settle(page)
+  expect(await entries()).toMatchObject([{ done: false }, { verdict: 'keep', done: true }])
+})
+
+test('progress: tapping a history row or a dot selects that session everywhere', async ({ page }) => {
+  await page.goto('/?demo')
+  await page.getByRole('button', { name: 'Exercises' }).click()
+  await page.getByRole('button', { name: /Bench press/ }).click()
+  await page.getByRole('button', { name: 'Progress' }).click()
+  await expect(page.locator('.dot.selected')).toHaveCount(0)
+  await page.locator('.history > li').nth(2).click() // newest first: the 3rd from the end
+  await expect(page.locator('.history > li.selected')).toHaveCount(1)
+  await expect(page.locator('.dot.selected')).toHaveCount(2) // weight and reps
+  await expect(page.locator('.dot.selected').first()).toHaveAttribute('data-i', '7')
+  await page.locator('.hit').first().click()
+  await expect(page.locator('.history > li').last()).toHaveClass(/selected/)
+  await expect(page.locator('.history > li.selected')).toHaveCount(1)
+  // The date labels never overlap.
+  const boxes = await page.locator('.chart').first().locator('text[text-anchor]').evaluateAll((ts) =>
+    ts.filter((t) => t.getAttribute('y') === ts[ts.length - 1].getAttribute('y')).map((t) => { const b = (t as SVGTextElement).getBBox(); return { x: b.x, width: b.width } }))
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x + boxes[i - 1].width)
+})
+
 test('reloading with an open session goes straight back into it', async ({ page }) => {
   await page.goto('/?demo')
   await page.getByRole('button', { name: 'Legs', exact: true }).click()

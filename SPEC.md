@@ -56,6 +56,9 @@ Stored entries are never changed when the metric configuration changes. **What i
   - A **"Done"** button saves the entry, marks the exercise done and goes back to the session. Only "Done" marks an exercise done.
   - Opening the screen and leaving without changing anything does not log the exercise. Any change (or tapping a grey value) saves the entry
     as **in progress**; the session list shows it as in progress (✏️) until "Done" is tapped.
+  - Changes are saved **3 s after the last one**, and at once on "Done", when leaving the screen, and when the app goes to the background
+    (screen locked, home button). Android freezes a background app only after a few seconds, which is enough for that save.
+    Text fields elsewhere (names, notes) work the same way with a 1 s delay.
 - **Deleting**: aborting the open session (Home) and deleting a finished one (Recent sessions / calendar day) both ask for confirmation,
   take a snapshot first and then remove the session from its month file. If the snapshot fails, nothing is deleted.
   The user waits for the snapshot and the month file; deleting old backups beyond `backupsToKeep` happens afterwards in the background.
@@ -204,7 +207,9 @@ A single-page app; each screen has its own URL hash, so the browser history (and
 5. **Exercises**: the global exercise list, with "Add" and a toggle to show archived exercises.
 6. **Exercise**: the abstract exercise: name, metric toggles, default sets, archive. Also shows the global notes (editable) and a **Progress** button.
 7. **Progress**: the plot for one exercise, with a list of past entries underneath. Two stacked charts (average weight, average reps),
-   because their scales differ; sessions are evenly spaced along the x axis, labelled with their dates. Tapping a point shows its values.
+   because their scales differ; sessions are evenly spaced along the x axis, labelled with their dates (at most ~5 labels, never overlapping).
+   The open session's point is paler (in progress). Tapping a point or a history row selects that session: its point is highlighted in both
+   charts, its history row too, and its values are shown between the charts and the history.
 8. **Session types**: list and edit session types (rename, pick and order exercises). A type can only be deleted while no session uses it.
 9. **Settings**: folder (shown, change), auto-end hours, backups to keep, Back up now, Restore, Export, Import, Delete all data.
 

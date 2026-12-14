@@ -25,6 +25,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await page.getByRole('button', { name: 'Progress' }).click()
     await shot(page, `${scheme}-4-progress`)
+    await page.locator('.history > li').nth(3).click()
+    await shot(page, `${scheme}-4b-progress-selected`)
+    await page.locator('.dot.current + .hit').first().click()
+    await page.locator('.chart').first().screenshot({ path: `test-results/screens/${scheme}-4c-chart-current-selected.png` })
 
     await page.goto('/#/session')
     await expect(page.getByText('in progress')).toBeVisible()

@@ -2,7 +2,7 @@
 
 import { newId, type SessionType } from './model'
 import { exerciseById, typeById } from './rules'
-import { app, back, confirmDialog, debounce, go, h, promptDialog, screen } from './ui'
+import { app, back, confirmDialog, delayed, go, h, promptDialog, screen } from './ui'
 
 export function typesScreen(): HTMLElement {
   const d = app.store.data
@@ -37,7 +37,7 @@ export function typeScreen(id: string): HTMLElement {
     t = { ...typeById(app.store.data, id)!, ...change }
     app.store.putType(t)
   }
-  const saveName = debounce(400, (name: string) => { if (name.trim()) update({ name: name.trim() }) })
+  const saveName = delayed(1000, (name: string) => { if (name.trim()) update({ name: name.trim() }) })
   const used = d.sessions.some((s) => s.typeId === id)
   const ids = t.exerciseIds
   const inType = ids.map((x) => exerciseById(d, x)).filter((e) => e !== undefined)
